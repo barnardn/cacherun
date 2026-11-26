@@ -6,17 +6,17 @@
 //  Copyright © 2020 normbarnard.com. All rights reserved.
 //
 
-import Foundation
 import ArgumentParser
 import CacheExecutor
+import Foundation
 
 @main
 struct CacheRun: ParsableCommand {
-    static let toolVersion = "2.1.1"
+    static let toolVersion = "2.1.2"
 
     @Option(name: .shortAndLong, help: "cached output expiration time in seconds")
     var cacheTime: Int = 60
-    
+
     @Flag(name: .shortAndLong, help: "display information about the commands currently cached")
     var listCaches = false
 
@@ -32,7 +32,7 @@ struct CacheRun: ParsableCommand {
     @Flag(name: .long, help: "reset all the output for all cached commands.")
     var resetAll = false
 
-    // implement our own version and help due to `userCommand` argument
+    /// implement our own version and help due to `userCommand` argument
     @Flag(name: .long, help: "Show version and exit")
     var version = false
 
@@ -41,7 +41,7 @@ struct CacheRun: ParsableCommand {
 
     @Argument(parsing: .captureForPassthrough, help: "command <flags> <args>")
     var userCommand: [String] = []
-    
+
     mutating func run() throws {
         // NOTE: we need to handle these args separately as `.captureForPassthrough` swallows the standard --version and --help flags
         guard !version else {
@@ -66,23 +66,20 @@ struct CacheRun: ParsableCommand {
             guard !userCommand.isEmpty else {
                 throw CleanExit.helpRequest(self)
             }
-            
+
             let executor = OutputCachingExecutor(cacheTime: cacheTime, userCommand: userCommand)
             if case let .failure(executorError) = executor.runCachedCommand() {
-                
                 defer { CacheRun.exit(withError: executorError) }
-                
+
                 switch executorError {
-                case .badCommand(let reason),
-                     .fileError(let reason),
-                     .hashFailure(let reason):
+                case let .badCommand(reason),
+                     let .fileError(reason),
+                     let .hashFailure(reason):
                     try? FileHandle.standardError.write(contentsOf: Data(reason.utf8))
-                case .systemError(let error):
+                case let .systemError(error):
                     try? FileHandle.standardError.write(contentsOf: Data(error.localizedDescription.utf8))
                 }
-                
             }
         }
     }
 }
-
